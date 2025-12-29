@@ -1,0 +1,174 @@
+#include <Adafruit_NeoPixel.h>
+
+#define LED_PIN    4      // Pin for NeoPixel LED-stripen.
+#define NUM_LEDS   60     // Antall LED i LED-stripen.
+#define BUTTON_PIN  6     // Pin for knappen som starter intervallene (Kulen)
+#define SWITCH_PIN  12    // Pin for av/på-knappen.
+#define BRIGHTNESS 100    // Verdi for lysstyrken, der 100 tilsvarer ⅕ av maksstyrke.
+
+int buttonState = 0;      //Variabel for lagring av statusen til intervall-knapp
+int switchState = 0;      //Variabel for lagring av statusen til av/på-knapp
+
+Adafruit_NeoPixel strip = Adafruit_NeoPixel(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
+
+void setup() {
+  strip.begin();                     // Konfiguering av LED-pin til å bli OUTPUT.
+  strip.show();                      // Initialize all pixels to 'off'
+  strip.setBrightness(BRIGHTNESS);   // Bestemmer lysstyrken ut i fra definert verdi
+  Serial.begin(9600);                // Oppretter serial kommunikasjon, for evt. fremtidig debugging
+  pinMode(BUTTON_PIN, INPUT_PULLUP); // Konfiguering av intervallknapp
+  pinMode(SWITCH_PIN, INPUT_PULLUP); // Konfiguering av av/på-knapp
+}
+
+
+void loop() {
+  static bool whiteColor = false;
+  static bool sequenceActive = false;
+  static unsigned long lastTime = 0;
+  static int phase = 0;
+
+  switchState = digitalRead(SWITCH_PIN); // Sjekker om av/på-knapp er av eller på
+  if (switchState == LOW) {              // Dersom knappen er på, fortsett med koden
+    Serial.println("Program ON.");
+
+    if (!sequenceActive && digitalRead(BUTTON_PIN) == LOW) { //Venter til interaksjon med intervall-knapp
+      sequenceActive = true;
+      phase = 0;
+      lastTime = millis();
+    }
+
+    buttonState = digitalRead(BUTTON_PIN); //Leser av intervall-knapp
+
+    if (buttonState == LOW) {              //Dersom knappen er trykket på
+      Serial.println("Button pressed!");
+    } else {                               //Dersom knappen ikke er trykket på
+      Serial.println("Button not pressed.");
+    }
+
+    if (sequenceActive) { //Intervallene i de ulike fasene
+      switch (phase) {
+        case 0: // Jobbe-modus(lilla) i 20sek. NB! Endres til 24,5min = 1 470 000ms
+          setSolidColor(strip.Color(128, 0, 128)); //Lilla fargen
+          if (millis() - lastTime > 20000) {
+            phase++;
+            lastTime = millis();
+          }
+          break;
+          
+        case 1: // Pulserer lilla i 15sek. NB! Endres til 30sek = 30 000ms
+          if (pulsateColor(strip.Color(128, 0, 128), 15000, lastTime)) {
+            phase++;
+            lastTime = millis();
+          }
+          break;
+          
+        case 2: // Pause-modus(grønn) i 10sek. NB! Endres til 4,5min = 270 000 ms
+          setSolidColor(strip.Color(40, 255, 40)); // Grønn fargen
+          if (millis() - lastTime > 10000) {
+            phase++;
+            lastTime = millis();
+          }
+          break;
+          
+        case 3: // Pulserer grønn i 15sek. NB! Endres til 30sek = 30 000ms
+          if (pulsateColor(strip.Color(40, 255, 40), 15000, lastTime)) {
+            phase++;
+            lastTime = millis();
+          }
+          break;
+          
+        case 4: // Jobbe-modus(lilla) i 20sek. NB! Endres til 24,5min = 1 470 000ms
+          setSolidColor(strip.Color(128, 0, 128)); // Purple
+          if (millis() - lastTime > 20000) {
+            phase++;
+            lastTime = millis();
+          }
+          break;
+          
+        case 5: // Pulserer lilla i 15sek. NB! Endres til 30sek = 30 000ms
+          if (pulsateColor(strip.Color(128, 0, 128), 15000, lastTime)) {
+            phase++;
+            lastTime = millis();
+          }
+          break;
+          
+        case 6: // Intervallet er ferdig. Pulserer hvitt, samtidig som den sjekker for knappetrykk.
+          if (pulsateColor(strip.Color(128, 128, 128), 15000, lastTime)) {
+            phase = 9;    // Hopper til fase 9 hvis ingen knappetrykk er registrert.
+            lastTime = millis();
+          }
+          // Dersom knappen er trykket på, mens lyset er hvitt, vil den gå over til pause modus
+          if (digitalRead(BUTTON_PIN) == LOW) {
+            phase = 7; // Hopper til fase 7
+            lastTime = millis();
+          }
+          break;
+          
+        case 7: // Lar lyset være i pause-modus(grønn)
+          setSolidColor(strip.Color(40, 255, 40));
+          if (millis() - lastTime > 10000) {
+            phase++;
+            lastTime = millis();
+          }
+          break;
+          
+        case 8: // Pulserer grønt deretter hoppe tilbake til starten av intervallet (Fase 0)
+          if (pulsateColor(strip.Color(40, 255, 40), 15000, lastTime)) {
+            phase = 0; // Resetter fase-variabelen til 0
+            lastTime = millis();
+          }
+          break;
+          
+        case 9: // Stopper intervallene og returnerer til normal modus (hvitt)
+          sequenceActive = false;
+          break;
+        default:
+          Serial.println("POMODORO DONE");
+          strip.clear();
+          strip.show();
+          setSolidColor(strip.Color(150, 150, 150)); // Default hvitt lys
+          sequenceActive = false;
+          break;
+        }
+    }else{ // else-setning som får lyset til å være hvitt fram når den ikke kjører intevaller.
+      setSolidColor(strip.Color(255,255,255));
+      }
+      
+  }else {
+    // else-setning som skrur av lyset når av/på-knapp er av
+    strip.clear();
+    strip.show();
+    
+    sequenceActive = false;
+    Serial.println("Program OFF.");
+    }
+}
+
+
+//FUNKSJON FOR Å SETTE FARGEN
+void setSolidColor(uint32_t color) {
+  for (int i = 0; i < NUM_LEDS; i++) {
+    strip.setPixelColor(i, color);
+  }
+  strip.show();
+}
+
+//FUNKSJON FOR Å FÅ LED-STRIPEN TIL Å PULSEERE ANGITT FARGEVERDIER
+bool pulsateColor(uint32_t color, unsigned long duration, unsigned long start) {
+  unsigned long currentTime = millis();
+  if (currentTime - start > duration) return true;
+
+  float halfCycle = duration / 8.0;
+  float value = (currentTime - start) % (unsigned long)(halfCycle * 2);
+  int brightness;
+
+  if (value < halfCycle) {
+    brightness = (int)(255.0 * (value / halfCycle)); // fade in
+  } else {
+    brightness = (int)(255.0 * ((halfCycle * 2 - value) / halfCycle)); // fade out
+  }
+
+  uint32_t dimColor = strip.Color(((color >> 16) & 0xFF) * brightness / 255, ((color >> 8) & 0xFF) * brightness / 255, (color & 0xFF) * brightness / 255);
+  setSolidColor(dimColor);
+  return false;
+}
