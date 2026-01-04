@@ -7,6 +7,7 @@ Vi har inkludert to filer i prosjektets github-side, FOKUSLAMPE og fokuslampe_fo
 
 **fokuslampe_forenklet** er en forenklet kode med kortere intervaller og viser en mer forenklet versjon av produktet. 
 
+Lenke til nettsiden: https://www.uio.no/studier/emner/matnat/ifi/IN1060/v24/prosjektgrupper/spark/
 
 **BESKRIVELSE:**
 
